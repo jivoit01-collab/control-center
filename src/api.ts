@@ -1,5 +1,4 @@
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, "") ?? "http://127.0.0.1:8001";
+import { getJson } from './lib/api-client';
 
 type ApiCompany = {
   key: string;
@@ -229,25 +228,6 @@ type CacheTableFilters = {
   stockStatus?: string;
   pageSize?: number;
 };
-
-async function getJson<T>(path: string, params?: Record<string, string | number | undefined>) {
-  const url = new URL(`${API_BASE_URL}${path}`);
-
-  Object.entries(params ?? {}).forEach(([key, value]) => {
-    if (value !== undefined && value !== "") {
-      url.searchParams.set(key, String(value));
-    }
-  });
-
-  const response = await fetch(url);
-  const payload = await response.json().catch(() => ({}));
-
-  if (!response.ok) {
-    throw new Error(payload.detail || payload.error || `Request failed with ${response.status}`);
-  }
-
-  return payload as T;
-}
 
 export const inventoryApi = {
   companies: () => getJson<{ results: ApiCompany[] }>("/api/sap/companies/"),

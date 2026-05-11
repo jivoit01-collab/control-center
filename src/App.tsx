@@ -60,10 +60,11 @@ import {
 } from './components/ui/card';
 import { Input } from './components/ui/input';
 import { Select } from './components/ui/native-select';
+import { DatabaseConnectionsView } from './features/database-connections/DatabaseConnectionsView';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './components/ui/tabs';
 import { cn } from './lib/utils';
 
-type ModuleKey = 'executive' | 'inventory' | 'banking' | 'finance' | 'sync' | 'audit';
+type ModuleKey = 'executive' | 'inventory' | 'databases' | 'banking' | 'finance' | 'sync' | 'audit';
 type InventoryTab = 'items' | 'stock' | 'batches' | 'movements' | 'valuation' | 'aging';
 
 type DetailPayload = {
@@ -93,6 +94,12 @@ const navItems: Array<{
     label: 'Inventory',
     description: 'SAP stock cache',
     icon: Boxes,
+  },
+  {
+    key: 'databases',
+    label: 'Databases',
+    description: 'Connections',
+    icon: DatabaseZap,
   },
   {
     key: 'banking',
@@ -190,6 +197,7 @@ function App() {
         <div className="mx-auto max-w-[1500px] space-y-6 p-4 sm:p-6">
           {activeModule === 'inventory' && <InventoryView openDetail={setDetail} />}
           {activeModule === 'executive' && <ExecutiveView openDetail={setDetail} />}
+          {activeModule === 'databases' && <DatabaseConnectionsView />}
           {activeModule === 'banking' && (
             <PrototypeView
               icon={Banknote}
@@ -305,7 +313,7 @@ function Sidebar({
 
 function InventoryView({ openDetail }: { openDetail: (detail: DetailPayload) => void }) {
   const [companies, setCompanies] = useState<ApiCompany[]>([]);
-  const [selectedCompany, setSelectedCompany] = useState('jivo_oil');
+  const [selectedCompany, setSelectedCompany] = useState('jivo_oil_hanadb');
   const [selectedWarehouse, setSelectedWarehouse] = useState('');
   const [stockStatus, setStockStatus] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
@@ -334,13 +342,22 @@ function InventoryView({ openDetail }: { openDetail: (detail: DetailPayload) => 
   useEffect(() => {
     let active = true;
 
-    inventoryApi
-      .companies()
-      .then((payload) => {
+    Promise.all([
+      inventoryApi.companies(),
+      inventoryApi.cacheSummary().catch(() => null),
+    ])
+      .then(([payload, summary]) => {
         if (!active) return;
         setCompanies(payload.results);
-        if (payload.results.length && !payload.results.some((company) => company.key === selectedCompany)) {
-          setSelectedCompany(payload.results[0].key);
+        const cachedCompanyKeys = new Set(
+          summary?.companies.map((company) => company.company) ?? [],
+        );
+        const selectedExists = payload.results.some((company) => company.key === selectedCompany);
+        const selectedHasCache = cachedCompanyKeys.size === 0 || cachedCompanyKeys.has(selectedCompany);
+
+        if (payload.results.length && (!selectedExists || !selectedHasCache)) {
+          const cachedCompany = payload.results.find((company) => cachedCompanyKeys.has(company.key));
+          setSelectedCompany((cachedCompany ?? payload.results[0]).key);
         }
       })
       .catch((apiError) => {
@@ -1470,6 +1487,7 @@ function agingChartFromRows(rows: ApiAgingRow[]) {
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : 'Something went wrong';
 }
+
 
 const tooltipStyle = {
   border: '1px solid #e2e8f0',
