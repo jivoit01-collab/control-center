@@ -72,6 +72,7 @@ import type { AuthSession, AuthUser } from './features/auth/types';
 import { DatabaseConnectionsView } from './features/database-connections/DatabaseConnectionsView';
 import { EmployeeHierarchyView } from './features/employee-hierarchy/EmployeeHierarchyView';
 import { EximReportsView } from './features/exim/EximReportsView';
+import { FmcgSalesDashboardView } from './features/fmcg-sales/FmcgSalesDashboardView';
 import { RealiseDashboardView } from './features/realise-dashboard/RealiseDashboardView';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './components/ui/tabs';
 import { cn } from './lib/utils';
@@ -128,8 +129,8 @@ const navItems: Array<{
   },
   {
     key: 'sales',
-    label: 'Sales',
-    description: 'Empty section',
+    label: 'FMCG Sales',
+    description: 'Phase 1 analytics',
     icon: ShoppingCart,
   },
   {
@@ -306,7 +307,7 @@ function App() {
         <div className="mx-auto max-w-[1500px] space-y-6 p-4 sm:p-6">
           {activeModule === 'inventory' && <InventoryView openDetail={setDetail} />}
           {activeModule === 'exim' && <EximReportsView />}
-          {activeModule === 'sales' && <EmptySectionView icon={ShoppingCart} title="Sales" />}
+          {activeModule === 'sales' && <FmcgSalesDashboardView />}
           {activeModule === 'purchase' && <EmptySectionView icon={PackageCheck} title="Purchases" />}
           {activeModule === 'executive' && <ExecutiveView openDetail={setDetail} />}
           {activeModule === 'hierarchy' && <EmployeeHierarchyView />}
