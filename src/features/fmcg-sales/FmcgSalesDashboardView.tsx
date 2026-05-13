@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState, type ElementType, type ReactNode } from 'react';
+import { useEffect, useState, type ElementType, type ReactNode } from 'react';
 import {
   AlertTriangle,
   BarChart3,
   Boxes,
   CalendarDays,
+  DatabaseZap,
   Download,
   Filter,
   Globe2,
@@ -33,7 +34,6 @@ import {
   YAxis,
 } from 'recharts';
 
-import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import {
   Card,
@@ -45,7 +45,7 @@ import {
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/native-select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
-import { fmcgSalesApi, type FmcgDashboardFilters } from './api';
+import { fmcgSalesApi, type FmcgCompany, type FmcgDashboardFilters } from './api';
 import type {
   ChannelContribution,
   FmcgDashboard,
@@ -88,8 +88,37 @@ export function FmcgSalesDashboardView() {
   const [filters, setFilters] = useState<FmcgDashboardFilters>(() => defaultFilters());
   const [appliedFilters, setAppliedFilters] = useState<FmcgDashboardFilters>(() => defaultFilters());
   const [dashboard, setDashboard] = useState<FmcgDashboard | null>(null);
+  const [companies, setCompanies] = useState<FmcgCompany[]>([]);
   const [loading, setLoading] = useState(true);
+  const [companiesLoading, setCompaniesLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    setCompaniesLoading(true);
+
+    fmcgSalesApi
+      .companies()
+      .then((payload) => {
+        if (!active) return;
+        setCompanies(payload.results);
+        if (!filters.company && payload.results.length > 0) {
+          const firstCompany = payload.results[0].key;
+          setFilters((current) => ({ ...current, company: firstCompany }));
+          setAppliedFilters((current) => ({ ...current, company: firstCompany }));
+        }
+      })
+      .catch(() => {
+        if (active) setCompanies([]);
+      })
+      .finally(() => {
+        if (active) setCompaniesLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -131,20 +160,14 @@ export function FmcgSalesDashboardView() {
             <ShoppingCart className="h-5 w-5" />
           </div>
           <div>
-            <p className="text-xs font-semibold uppercase text-emerald-700">Phase 1 FMCG Sales</p>
+            <p className="text-xs font-semibold uppercase text-emerald-700">FMCG Sales</p>
             <h2 className="mt-1 text-2xl font-semibold tracking-tight">Executive sales management dashboard</h2>
             <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-              Live SAP B1 HANA analytics for GT, MT, ecommerce, inventory movement, SKU performance, and basic moving-average forecasting.
+              Live SAP B1 HANA analytics for GT, MT, ecommerce, inventory movement, SKU performance, and forecasting.
             </p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline" className="rounded-md">
-            {dashboard?.source.mode ?? 'SAP HANA'}
-          </Badge>
-          <Badge className="rounded-md bg-emerald-700 text-white hover:bg-emerald-700">
-            {dashboard?.source.phase ?? 'phase_1'}
-          </Badge>
           <Button variant="outline" onClick={() => exportDashboardCsv(dashboard)} disabled={!dashboard}>
             <Download className="h-4 w-4" />
             Export CSV
@@ -153,7 +176,29 @@ export function FmcgSalesDashboardView() {
       </div>
 
       <Card className="border-emerald-100 bg-emerald-50/30">
-        <CardContent className="grid gap-3 p-4 md:grid-cols-[170px_170px_150px_1fr_1fr_auto_auto]">
+        <CardContent className="grid gap-3 p-4 md:grid-cols-[minmax(220px,1.2fr)_170px_170px_150px_1fr_1fr_auto_auto]">
+          <Select
+            value={filters.company ?? ''}
+            onChange={(event) => {
+              const company = event.target.value || undefined;
+              setFilters((current) => ({
+                ...current,
+                company,
+                channel: undefined,
+                region: undefined,
+                sku: undefined,
+              }));
+            }}
+            aria-label="Database"
+            disabled={companiesLoading}
+          >
+            <option value="">{companiesLoading ? 'Loading databases...' : 'Select database'}</option>
+            {companies.map((company) => (
+              <option key={company.key} value={company.key}>
+                {company.label || company.database}
+              </option>
+            ))}
+          </Select>
           <Input
             type="date"
             value={filters.date_from}
@@ -219,7 +264,7 @@ export function FmcgSalesDashboardView() {
         <FmcgMetric title="Total revenue" value={money(dashboard?.executive.kpis.total_revenue)} meta="Selected period" icon={TrendingUp} />
         <FmcgMetric title="MTD sales" value={money(dashboard?.executive.kpis.mtd_sales)} meta="Current month to date" icon={CalendarDays} />
         <FmcgMetric title="Active customers" value={count(dashboard?.executive.kpis.active_customers)} meta={`${count(dashboard?.executive.kpis.active_distributors)} distributors`} icon={Users} />
-        <FmcgMetric title="Inventory value" value={money(dashboard?.executive.kpis.total_inventory_value)} meta="SAP stock valuation" icon={Boxes} />
+        <FmcgMetric title="Database" value={dashboard?.source.company_label ?? '...'} meta={dashboard?.source.schema ?? 'Selected SAP company'} icon={DatabaseZap} />
       </section>
 
       <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as FmcgTab)}>
@@ -257,17 +302,6 @@ export function FmcgSalesDashboardView() {
           <ForecastTab dashboard={dashboard?.forecast ?? null} loading={loading} />
         </TabsContent>
       </Tabs>
-
-      {dashboard && (
-        <Card>
-          <CardContent className="flex flex-wrap items-center gap-2 p-4 text-xs text-muted-foreground">
-            <span>{dashboard.source.company_label}</span>
-            <span>Schema: {dashboard.source.schema}</span>
-            <span>Generated: {new Date(dashboard.source.generated_at).toLocaleString()}</span>
-            <span>Cache: {dashboard.cache?.hit ? 'hit' : 'fresh'}</span>
-          </CardContent>
-        </Card>
-      )}
     </div>
   );
 }
@@ -296,9 +330,9 @@ function GtTab({ dashboard, loading }: { dashboard: GtDashboard | null; loading:
     <div className="space-y-4">
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
         <FmcgMetric title="GT revenue" value={money(dashboard?.kpis.total_gt_revenue)} meta="General trade" icon={Store} />
-        <FmcgMetric title="Productive calls" value={count(dashboard?.kpis.productive_calls)} meta="Invoice count proxy" icon={Users} />
-        <FmcgMetric title="Strike rate" value={pct(dashboard?.kpis.strike_rate)} meta="Phase 1 proxy" icon={TrendingUp} />
-        <FmcgMetric title="Avg lines/bill" value={count(dashboard?.kpis.avg_lines_per_bill)} meta="Quantity per bill proxy" icon={BarChart3} />
+        <FmcgMetric title="Productive calls" value={count(dashboard?.kpis.productive_calls)} meta="Invoice count" icon={Users} />
+        <FmcgMetric title="Strike rate" value={pct(dashboard?.kpis.strike_rate)} meta="Customer productivity" icon={TrendingUp} />
+        <FmcgMetric title="Avg lines/bill" value={count(dashboard?.kpis.avg_lines_per_bill)} meta="Average bill depth" icon={BarChart3} />
         <FmcgMetric title="Distributors" value={count(dashboard?.kpis.active_distributors)} meta="Active GT buyers" icon={ShoppingCart} />
       </section>
       <div className="grid gap-4 xl:grid-cols-2">
@@ -336,12 +370,12 @@ function MtTab({ dashboard, loading }: { dashboard: MtDashboard | null; loading:
     <div className="space-y-4">
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <FmcgMetric title="MT revenue" value={money(dashboard?.kpis.mt_revenue)} meta="Modern trade" icon={PackageCheck} />
-        <FmcgMetric title="Fill rate" value={pct(dashboard?.kpis.fill_rate)} meta="Phase 1 proxy" icon={TrendingUp} />
-        <FmcgMetric title="Return %" value={pct(dashboard?.kpis.return_percent)} meta="Return integration later" icon={RefreshCw} />
+        <FmcgMetric title="Fill rate" value={pct(dashboard?.kpis.fill_rate)} meta="Order fulfillment" icon={TrendingUp} />
+        <FmcgMetric title="Return %" value={pct(dashboard?.kpis.return_percent)} meta="Returns" icon={RefreshCw} />
         <FmcgMetric title="Chains" value={count(dashboard?.kpis.chain_count)} meta="Active chain groups" icon={Store} />
       </section>
       <div className="grid gap-4 xl:grid-cols-[0.9fr_1.1fr]">
-        <ChartCard title="Sell-in vs sell-out" subtitle="Phase 1 sell-out placeholder until POS feed arrives">
+        <ChartCard title="Sell-in vs sell-out" subtitle="Modern trade movement">
           <ResponsiveContainer width="100%" height={280}>
             <BarChart data={dashboard?.sell_in_vs_sell_out ?? []}>
               <CartesianGrid strokeDasharray="4 4" vertical={false} stroke="#e2e8f0" />
@@ -375,9 +409,9 @@ function EcommerceTab({ dashboard, loading }: { dashboard: EcommerceDashboard | 
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
         <FmcgMetric title="GMV" value={money(dashboard?.kpis.gmv)} meta="Gross marketplace value" icon={Globe2} />
         <FmcgMetric title="Orders" value={count(dashboard?.kpis.orders)} meta="Platform invoices" icon={ShoppingCart} />
-        <FmcgMetric title="Net revenue" value={money(dashboard?.kpis.net_revenue)} meta="After returns later" icon={TrendingUp} />
-        <FmcgMetric title="Return %" value={pct(dashboard?.kpis.return_percent)} meta="Phase 2 feed" icon={RefreshCw} />
-        <FmcgMetric title="ROAS" value={count(dashboard?.kpis.roas)} meta="Ad feed later" icon={BarChart3} />
+        <FmcgMetric title="Net revenue" value={money(dashboard?.kpis.net_revenue)} meta="Marketplace revenue" icon={TrendingUp} />
+        <FmcgMetric title="Return %" value={pct(dashboard?.kpis.return_percent)} meta="Returns" icon={RefreshCw} />
+        <FmcgMetric title="ROAS" value={count(dashboard?.kpis.roas)} meta="Ad efficiency" icon={BarChart3} />
       </section>
       <div className="grid gap-4 xl:grid-cols-2">
         <ChartCard title="Platform comparison" subtitle="Amazon, Flipkart, quick commerce, and others">
@@ -439,7 +473,7 @@ function InventoryTab({ dashboard, loading }: { dashboard: InventoryDashboard | 
 
 function AnalyticsTab({ dashboard, loading }: { dashboard: FmcgDashboard | null; loading: boolean }) {
   return (
-    <div className="grid gap-4 xl:grid-cols-[1.2fr_0.8fr]">
+    <div className="grid gap-4 xl:grid-cols-2">
       <ChartCard title="Sales trend" subtitle="Revenue and order trend">
         <ResponsiveContainer width="100%" height={320}>
           <LineChart data={dashboard?.analytics.sales_trends ?? []}>
@@ -451,25 +485,9 @@ function AnalyticsTab({ dashboard, loading }: { dashboard: FmcgDashboard | null;
           </LineChart>
         </ResponsiveContainer>
       </ChartCard>
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Phase 1 architecture</CardTitle>
-          <CardDescription>SAP-first analytics foundation for future AI prediction.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {(dashboard?.architecture.data_flow ?? []).map((step, index) => (
-            <div key={step} className="flex items-center gap-3 rounded-md border p-3 text-sm">
-              <span className="flex h-6 w-6 items-center justify-center rounded bg-emerald-700 text-xs font-semibold text-white">
-                {index + 1}
-              </span>
-              <span>{step}</span>
-            </div>
-          ))}
-          {dashboard?.analytics.channel_mix_notes.map((note) => (
-            <p key={note} className="rounded-md bg-muted/40 p-3 text-xs text-muted-foreground">{note}</p>
-          ))}
-        </CardContent>
-      </Card>
+      <ChartCard title="Channel mix" subtitle="Revenue contribution by sales channel">
+        <ChannelPie data={dashboard?.executive.channel_contribution ?? []} />
+      </ChartCard>
       <TablePanel title="Region drill-down" subtitle="Management view for regional sales">
         <RegionTable rows={dashboard?.analytics.region_wise_sales ?? []} loading={loading} />
       </TablePanel>
@@ -484,9 +502,9 @@ function ForecastTab({ dashboard, loading }: { dashboard: ForecastDashboard | nu
   return (
     <div className="space-y-4">
       <section className="grid gap-4 md:grid-cols-3">
-        <FmcgMetric title="Next month sales" value={money(dashboard?.next_month_sales)} meta={dashboard?.method ?? 'moving average'} icon={TrendingUp} />
-        <FmcgMetric title="Next month qty" value={count(dashboard?.next_month_quantity)} meta="Basic demand forecast" icon={Boxes} />
-        <FmcgMetric title="Confidence" value={dashboard?.confidence ?? 'basic'} meta="No advanced ML in Phase 1" icon={LineChartIcon} />
+        <FmcgMetric title="Next month sales" value={money(dashboard?.next_month_sales)} meta={forecastMethod(dashboard?.method)} icon={TrendingUp} />
+        <FmcgMetric title="Next month qty" value={count(dashboard?.next_month_quantity)} meta="Demand forecast" icon={Boxes} />
+        <FmcgMetric title="Confidence" value={forecastQuality(dashboard?.confidence)} meta="Forecast quality" icon={LineChartIcon} />
       </section>
       <div className="grid gap-4 xl:grid-cols-2">
         <TablePanel title="SKU demand forecast" subtitle="Next-period demand basis">
@@ -682,6 +700,19 @@ function pct(value?: number | null) {
   return `${count(value)}%`;
 }
 
+function forecastMethod(value?: string | null) {
+  if (!value) return 'Moving average';
+  return value
+    .split('_')
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
+}
+
+function forecastQuality(value?: string | null) {
+  if (!value) return 'Standard';
+  return value === 'basic' ? 'Standard' : value.charAt(0).toUpperCase() + value.slice(1);
+}
+
 function exportDashboardCsv(dashboard: FmcgDashboard | null) {
   if (!dashboard) return;
   const rows = [
@@ -702,4 +733,3 @@ function exportDashboardCsv(dashboard: FmcgDashboard | null) {
   anchor.click();
   URL.revokeObjectURL(url);
 }
-

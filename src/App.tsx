@@ -130,7 +130,7 @@ const navItems: Array<{
   {
     key: 'sales',
     label: 'FMCG Sales',
-    description: 'Phase 1 analytics',
+    description: 'Sales analytics',
     icon: ShoppingCart,
   },
   {
