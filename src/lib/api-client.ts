@@ -1,4 +1,4 @@
-const API_BASE_URL =
+export const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, '') ?? 'http://127.0.0.1:8001';
 
 type QueryValue = string | number | undefined;
@@ -9,7 +9,7 @@ async function parsePayload(response: Response) {
 
 function requestError(payload: Record<string, unknown>, status: number) {
   return new Error(
-    String(payload.detail || payload.error || `Request failed with ${status}`),
+    String(payload.detail || payload.error || payload.message || `Request failed with ${status}`),
   );
 }
 
@@ -22,7 +22,9 @@ export async function getJson<T>(path: string, params?: Record<string, QueryValu
     }
   });
 
-  const response = await fetch(url);
+  const response = await fetch(url, {
+    credentials: 'include',
+  });
   const payload = await parsePayload(response);
 
   if (!response.ok) {
@@ -43,6 +45,7 @@ export async function patchJson<T>(path: string, body?: Record<string, unknown>)
 export async function deleteJson<T>(path: string) {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     method: 'DELETE',
+    credentials: 'include',
   });
   const payload = await parsePayload(response);
 
@@ -56,6 +59,7 @@ export async function deleteJson<T>(path: string) {
 async function bodyJson<T>(method: 'PATCH' | 'POST', path: string, body?: Record<string, unknown>) {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     method,
+    credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
     },

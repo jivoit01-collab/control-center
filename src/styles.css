@@ -64,4 +64,49 @@
   .data-table tbody tr {
     @apply cursor-pointer transition-colors hover:bg-muted/40;
   }
+
+  .control-report-table {
+    @apply w-full min-w-[980px] border-collapse text-sm;
+  }
+
+  .control-report-table th {
+    @apply border-b bg-muted/60 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground;
+  }
+
+  .control-report-table td {
+    @apply border-b px-4 py-3 align-middle text-sm;
+  }
+
+  .control-report-table tbody tr:nth-child(even) {
+    @apply bg-muted/20;
+  }
+
+  .control-report-table tbody tr {
+    @apply transition-colors hover:bg-muted/40;
+  }
+
+  .control-report-table th:not(:first-child),
+  .control-report-table td:not(:first-child) {
+    @apply text-right;
+  }
+
+  .control-report-table th:nth-child(2),
+  .control-report-table td:nth-child(2),
+  .control-report-matrix th:first-child,
+  .control-report-matrix td:first-child {
+    @apply text-left;
+  }
+
+  .control-report-matrix th,
+  .control-report-matrix td {
+    @apply text-center;
+  }
+
+  .control-report-matrix td:first-child {
+    @apply bg-muted/30 font-medium text-foreground;
+  }
+
+  .control-report-table tfoot td {
+    @apply border-t-2 bg-muted/50 py-4 font-semibold;
+  }
 }

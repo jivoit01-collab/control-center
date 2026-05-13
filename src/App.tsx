@@ -12,14 +12,20 @@ import {
   DatabaseZap,
   Factory,
   FileBarChart,
+  Globe2,
   Gauge,
+  GitBranch,
   Landmark,
   Layers3,
+  LogOut,
   Menu,
+  PackageCheck,
   RefreshCw,
   Search,
   ShieldCheck,
+  ShoppingCart,
   Sparkles,
+  UserCircle,
   WalletCards,
   X,
 } from 'lucide-react';
@@ -60,11 +66,30 @@ import {
 } from './components/ui/card';
 import { Input } from './components/ui/input';
 import { Select } from './components/ui/native-select';
+import { authApi } from './features/auth/api';
+import { LoginView } from './features/auth/LoginView';
+import type { AuthSession, AuthUser } from './features/auth/types';
 import { DatabaseConnectionsView } from './features/database-connections/DatabaseConnectionsView';
+import { EmployeeHierarchyView } from './features/employee-hierarchy/EmployeeHierarchyView';
+import { EximReportsView } from './features/exim/EximReportsView';
+import { RealiseDashboardView } from './features/realise-dashboard/RealiseDashboardView';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './components/ui/tabs';
 import { cn } from './lib/utils';
 
-type ModuleKey = 'executive' | 'inventory' | 'databases' | 'banking' | 'finance' | 'sync' | 'audit';
+type ModuleKey =
+  | 'executive'
+  | 'inventory'
+  | 'exim'
+  | 'sales'
+  | 'purchase'
+  | 'hierarchy'
+  | 'realise'
+  | 'databases'
+  | 'banking'
+  | 'finance'
+  | 'sync'
+  | 'profile'
+  | 'audit';
 type InventoryTab = 'items' | 'stock' | 'batches' | 'movements' | 'valuation' | 'aging';
 
 type DetailPayload = {
@@ -94,6 +119,36 @@ const navItems: Array<{
     label: 'Inventory',
     description: 'SAP stock cache',
     icon: Boxes,
+  },
+  {
+    key: 'exim',
+    label: 'Exim',
+    description: 'Director reports',
+    icon: Globe2,
+  },
+  {
+    key: 'sales',
+    label: 'Sales',
+    description: 'Empty section',
+    icon: ShoppingCart,
+  },
+  {
+    key: 'purchase',
+    label: 'Purchases',
+    description: 'Empty section',
+    icon: PackageCheck,
+  },
+  {
+    key: 'hierarchy',
+    label: 'Organization Chart',
+    description: 'Designation-first reporting',
+    icon: GitBranch,
+  },
+  {
+    key: 'realise',
+    label: 'Realise',
+    description: 'Sales dashboard',
+    icon: BarChart3,
   },
   {
     key: 'databases',
@@ -149,16 +204,62 @@ function App() {
   const [activeModule, setActiveModule] = useState<ModuleKey>('inventory');
   const [detail, setDetail] = useState<DetailPayload | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [authSession, setAuthSession] = useState<AuthSession | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
 
   const activeMeta = useMemo(
     () => navItems.find((item) => item.key === activeModule) ?? navItems[0],
     [activeModule],
   );
 
+  useEffect(() => {
+    let active = true;
+
+    authApi
+      .session()
+      .then((session) => {
+        if (active) setAuthSession(session);
+      })
+      .catch(() => {
+        if (active) setAuthSession({ authenticated: false, user: null });
+      })
+      .finally(() => {
+        if (active) setAuthLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleLogout = async () => {
+    await authApi.logout().catch(() => null);
+    setAuthSession({ authenticated: false, user: null });
+    setActiveModule('inventory');
+  };
+
+  const authUser = authSession?.user ?? null;
+
+  if (authLoading) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-background p-4">
+        <div className="flex items-center gap-3 rounded-md border bg-card px-4 py-3 text-sm text-muted-foreground">
+          <RefreshCw className="h-4 w-4 animate-spin" />
+          Loading Control Center...
+        </div>
+      </main>
+    );
+  }
+
+  if (!authSession?.authenticated || !authUser) {
+    return <LoginView onAuthenticated={setAuthSession} />;
+  }
+
   return (
     <div className="min-h-screen bg-background">
       <Sidebar
         activeModule={activeModule}
+        user={authUser}
         mobileOpen={mobileNavOpen}
         onClose={() => setMobileNavOpen(false)}
         onSelect={(key) => {
@@ -183,12 +284,20 @@ function App() {
             <h1 className="truncate text-base font-semibold">{activeMeta.description}</h1>
           </div>
         </div>
-        <div className="hidden items-center gap-2 sm:flex">
-          <Badge variant="outline" className="rounded-md">
-            Prototype
+        <div className="flex items-center gap-2">
+          <Badge variant="outline" className="hidden rounded-md sm:inline-flex">
+            {authUser.role === 'admin' ? 'Admin' : 'Signed in'}
           </Badge>
-          <Button variant="ghost" size="icon" aria-label="Search">
-            <Search />
+          <button
+            type="button"
+            onClick={() => setActiveModule('profile')}
+            className="hidden max-w-48 items-center gap-2 truncate rounded-md border px-3 py-2 text-sm transition-colors hover:bg-accent sm:flex"
+          >
+            <UserCircle className="h-4 w-4 text-muted-foreground" />
+            <span className="truncate">{authUser.display_name}</span>
+          </button>
+          <Button variant="ghost" size="icon" aria-label="Sign out" onClick={handleLogout}>
+            <LogOut />
           </Button>
         </div>
       </header>
@@ -196,8 +305,14 @@ function App() {
       <main className="pt-16 md:ml-72">
         <div className="mx-auto max-w-[1500px] space-y-6 p-4 sm:p-6">
           {activeModule === 'inventory' && <InventoryView openDetail={setDetail} />}
+          {activeModule === 'exim' && <EximReportsView />}
+          {activeModule === 'sales' && <EmptySectionView icon={ShoppingCart} title="Sales" />}
+          {activeModule === 'purchase' && <EmptySectionView icon={PackageCheck} title="Purchases" />}
           {activeModule === 'executive' && <ExecutiveView openDetail={setDetail} />}
+          {activeModule === 'hierarchy' && <EmployeeHierarchyView />}
+          {activeModule === 'realise' && <RealiseDashboardView />}
           {activeModule === 'databases' && <DatabaseConnectionsView />}
+          {activeModule === 'profile' && <ProfileView user={authUser} onSignOut={handleLogout} />}
           {activeModule === 'banking' && (
             <PrototypeView
               icon={Banknote}
@@ -233,11 +348,13 @@ function App() {
 
 function Sidebar({
   activeModule,
+  user,
   mobileOpen,
   onClose,
   onSelect,
 }: {
   activeModule: ModuleKey;
+  user: AuthUser;
   mobileOpen: boolean;
   onClose: () => void;
   onSelect: (key: ModuleKey) => void;
@@ -290,13 +407,38 @@ function Sidebar({
         </nav>
 
         <div className="border-t p-3">
-          <div className="rounded-md border bg-muted/40 p-3">
-            <div className="flex items-center gap-2 text-sm font-medium">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-              Read-only mode
+          <button
+            type="button"
+            onClick={() => onSelect('profile')}
+            className={cn(
+              'w-full rounded-md border p-3 text-left transition-colors',
+              activeModule === 'profile'
+                ? 'bg-primary text-primary-foreground'
+                : 'bg-muted/40 hover:bg-accent',
+            )}
+          >
+            <div className="flex items-center gap-3">
+              <div
+                className={cn(
+                  'flex h-9 w-9 shrink-0 items-center justify-center rounded-md border',
+                  activeModule === 'profile' ? 'border-primary-foreground/20 bg-primary-foreground/10' : 'bg-background',
+                )}
+              >
+                <UserCircle className="h-4 w-4" />
+              </div>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium">{user.display_name || user.username}</span>
+                <span
+                  className={cn(
+                    'block truncate text-xs',
+                    activeModule === 'profile' ? 'text-primary-foreground/75' : 'text-muted-foreground',
+                  )}
+                >
+                  Profile and access
+                </span>
+              </span>
             </div>
-            <p className="mt-1 text-xs text-muted-foreground">No writeback or external software actions.</p>
-          </div>
+          </button>
         </div>
       </aside>
       {mobileOpen && (
@@ -1079,6 +1221,83 @@ function SyncView() {
   );
 }
 
+function ProfileView({ user, onSignOut }: { user: AuthUser; onSignOut: () => void }) {
+  const accessFilter =
+    user.type_filter && user.type_filter !== 'ALL' ? user.type_filter : 'All Realise data';
+  const roleLabel = user.role === 'admin' ? 'Admin' : user.role || 'User';
+  const permissionRows = [
+    ['Staff access', user.is_staff ? 'Enabled' : 'Not enabled'],
+    ['Superuser', user.is_superuser ? 'Enabled' : 'Not enabled'],
+    ['Target editing', user.can_edit ? 'Allowed' : 'Read only'],
+    ['Realise filter', accessFilter],
+  ];
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        icon={UserCircle}
+        eyebrow="Profile"
+        title={user.display_name || user.username}
+        description="Account access, permissions, and Control Tower session details."
+        action={
+          <Button variant="outline" onClick={onSignOut}>
+            <LogOut className="h-4 w-4" />
+            Sign out
+          </Button>
+        }
+      />
+
+      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <SummaryCard title="Account" value={user.display_name || user.username} meta={`@${user.username}`} icon={UserCircle} />
+        <SummaryCard title="Role" value={roleLabel} meta={user.is_staff ? 'Staff account' : 'Standard account'} icon={ShieldCheck} />
+        <SummaryCard title="Realise access" value={accessFilter} meta="Report visibility" icon={BarChart3} />
+        <SummaryCard title="Target editing" value={user.can_edit ? 'Allowed' : 'Read only'} meta="Realise targets" icon={CheckCircle2} />
+      </section>
+
+      <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_420px]">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Account details</CardTitle>
+            <CardDescription>Basic identity from the current Control Tower login.</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3 md:grid-cols-2">
+            <ProfileField label="Display name" value={user.display_name || '-'} />
+            <ProfileField label="Username" value={user.username} />
+            <ProfileField label="Email" value={user.email || 'No email configured'} />
+            <ProfileField label="User ID" value={String(user.id)} />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Permissions</CardTitle>
+            <CardDescription>Current session capability summary.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {permissionRows.map(([label, value]) => (
+              <div key={label} className="flex items-center justify-between gap-3 rounded-md border p-3 text-sm">
+                <span className="text-muted-foreground">{label}</span>
+                <Badge variant={value === 'Enabled' || value === 'Allowed' ? 'success' : 'outline'}>
+                  {value}
+                </Badge>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      </section>
+    </div>
+  );
+}
+
+function ProfileField({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-md border bg-muted/20 p-3">
+      <p className="text-xs font-semibold uppercase text-muted-foreground">{label}</p>
+      <p className="mt-2 break-words text-sm font-medium">{value}</p>
+    </div>
+  );
+}
+
 function PrototypeView({
   icon: Icon,
   title,
@@ -1105,6 +1324,24 @@ function PrototypeView({
               <Badge variant="outline">Planned</Badge>
             </div>
           ))}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function EmptySectionView({ icon, title }: { icon: ElementType; title: string }) {
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        icon={icon}
+        eyebrow="Workspace"
+        title={title}
+        description="This section is empty for now."
+      />
+      <Card>
+        <CardContent className="flex min-h-72 items-center justify-center p-6 text-sm text-muted-foreground">
+          No content added yet.
         </CardContent>
       </Card>
     </div>
