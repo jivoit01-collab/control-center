@@ -83,6 +83,10 @@ type ModuleKey =
   | 'exim'
   | 'sales'
   | 'purchase'
+  | 'attendance'
+  | 'gate'
+  | 'production'
+  | 'expenses'
   | 'hierarchy'
   | 'realise'
   | 'databases'
@@ -138,6 +142,30 @@ const navItems: Array<{
     label: 'Purchases',
     description: 'Empty section',
     icon: PackageCheck,
+  },
+  {
+    key: 'attendance',
+    label: 'Attendance',
+    description: 'Empty section',
+    icon: CalendarDays,
+  },
+  {
+    key: 'gate',
+    label: 'Gate In / Gate Out',
+    description: 'Empty section',
+    icon: Activity,
+  },
+  {
+    key: 'production',
+    label: 'Production',
+    description: 'Empty section',
+    icon: Factory,
+  },
+  {
+    key: 'expenses',
+    label: 'Expenses',
+    description: 'Empty section',
+    icon: WalletCards,
   },
   {
     key: 'hierarchy',
@@ -309,6 +337,10 @@ function App() {
           {activeModule === 'exim' && <EximReportsView />}
           {activeModule === 'sales' && <FmcgSalesDashboardView />}
           {activeModule === 'purchase' && <EmptySectionView icon={PackageCheck} title="Purchases" />}
+          {activeModule === 'attendance' && <EmptySectionView icon={CalendarDays} title="Attendance" />}
+          {activeModule === 'gate' && <EmptySectionView icon={Activity} title="Gate In / Gate Out" />}
+          {activeModule === 'production' && <EmptySectionView icon={Factory} title="Production" />}
+          {activeModule === 'expenses' && <EmptySectionView icon={WalletCards} title="Expenses" />}
           {activeModule === 'executive' && <ExecutiveView openDetail={setDetail} />}
           {activeModule === 'hierarchy' && <EmployeeHierarchyView />}
           {activeModule === 'realise' && <RealiseDashboardView />}
