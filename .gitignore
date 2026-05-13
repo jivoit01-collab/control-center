@@ -1,28 +1,32 @@
 # Logs
-logs
+logs/
 *.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
-vitest_mistake.md
-node_modules
-dev-dist
-dist
-dist-ssr
-*.local
 
-*presentation*
+# Dependencies
+node_modules/
 
-ssh_key*
+# Build output
+dev-dist/
+dist/
+dist-ssr/
 
-# Environment files - NEVER commit these!
+# Local env files - never commit secrets
 .env
-.env.local
-.env.*.local
-# Exception: .env.example should be committed
+.env.*
+*.local
 !.env.example
+
+# Local generated notes / keys
+vitest_mistake.md
+*presentation*
+ssh_key*
+*.pem
+*.key
 
 # Editor directories and files
 .vscode/*
@@ -34,4 +38,3 @@ ssh_key*
 *.njsproj
 *.sln
 *.sw?
-*markdown*
